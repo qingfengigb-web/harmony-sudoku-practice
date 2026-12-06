@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鸿蒙数独实践复盘 · 可交互数独学习页</title>
+<style>
+  body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f5f7fb;color:#1f2937}
+  main{max-width:880px;margin:0 auto;padding:32px 20px 48px}
+  h1{font-size:28px;margin:0 0 8px}
+  .sub{color:#64748b;margin:0 0 24px;line-height:1.7}
+  .card{background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 24px rgba(15,23,42,.06);margin-bottom:20px}
+  .layout{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  #board{display:grid;grid-template-columns:repeat(9,44px);grid-template-rows:repeat(9,44px);border:3px solid #334155;width:max-content}
+  .cell{display:flex;align-items:center;justify-content:center;font-size:20px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;user-select:none}
+  .cell.given{font-weight:700;color:#0f172a;background:#eef2ff;cursor:default}
+  .cell.sel{outline:3px solid #2563eb;outline-offset:-3px}
+  .cell.bad{background:#fee2e2;color:#b91c1c}
+  .cell.r{border-right:3px solid #334155}.cell.b{border-bottom:3px solid #334155}
+  .pad{display:grid;grid-template-columns:repeat(3,56px);gap:8px;margin-top:12px}
+  button{border:0;border-radius:10px;padding:10px 14px;background:#2563eb;color:#fff;font-size:16px;cursor:pointer}
+  button.ghost{background:#e2e8f0;color:#334155}
+  .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  #msg{min-height:24px;color:#047857;font-weight:600}
+  li{line-height:1.9}
+  code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>鸿蒙数独实践复盘</h1>
+  <p class="sub">本作品源于华为云鸿蒙开发实践中心「数独小游戏：ArkUI 端侧开发」案例的云端实践：完成项目创建、代码拉取与编译打包验证后，我把学到的棋盘状态管理与冲突校验思路，用原创 Web 代码重新实现了一个可交互的数独学习页。本页不包含案例源代码。</p>
+  <section class="card">
+    <h2>可交互数独练习</h2>
+    <div class="layout">
+      <div id="board" aria-label="数独棋盘"></div>
+      <div>
+        <p>点击空格后选择数字填入；冲突格子会标红。</p>
+        <div class="pad" id="pad"></div>
+        <div class="row">
+          <button class="ghost" id="erase">擦除</button>
+          <button class="ghost" id="reset">重置</button>
+          <button id="check">检查完成</button>
+        </div>
+        <p id="msg"></p>
+      </div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>实践收获</h2>
+    <ul>
+      <li>页面与组件拆分：案例按 <code>Index / GamePage / PuzzleListPage</code> 分页，棋盘、数字键盘、胜利弹窗拆为独立组件，Web 版对应拆为棋盘渲染、数字键盘与状态校验三部分。</li>
+      <li>状态管理：ArkUI 用 <code>@State</code> 驱动棋盘刷新；Web 版用单一状态数组加重新渲染保持同样的单向数据流。</li>
+      <li>宫格边界：每 3 行/列加粗边框，坐标换算时用 <code>Math.floor(r/3)</code> 判断所属宫格。</li>
+      <li>冲突校验：填入时检查同行、同列、同宫是否重复，冲突即时标红，而不是等提交后才报错。</li>
+      <li>云端实践流程：在 AI 开发者空间创建项目、拉取 Git 仓代码、安装依赖并执行 hvigor 编译打包，验证产物生成。</li>
+    </ul>
+  </section>
+</main>
+<script>
+const PUZZLE='530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+const SOLUTION='534678912672195348198342567859761423426853791713924856961537284287419635345286179';
+let state=[], selected=-1;
+const board=document.getElementById('board'), pad=document.getElementById('pad'), msg=document.getElementById('msg');
+function conflicts(i,v){ if(!v) return false; const r=Math.floor(i/9), c=i%9;
+  for(let k=0;k<9;k++){ if(k!==c && state[r*9+k]===v) return true; if(k!==r && state[k*9+c]===v) return true; }
+  const br=Math.floor(r/3)*3, bc=Math.floor(c/3)*3;
+  for(let dr=0;dr<3;dr++) for(let dc=0;dc<3;dc++){ const j=(br+dr)*9+bc+dc; if(j!==i && state[j]===v) return true; }
+  return false; }
+function render(){ board.innerHTML='';
+  state.forEach((v,i)=>{ const d=document.createElement('div'); d.className='cell';
+    if(PUZZLE[i]!=='0') d.classList.add('given');
+    if(i===selected) d.classList.add('sel');
+    if(conflicts(i,v)) d.classList.add('bad');
+    if(i%9===2||i%9===5) d.classList.add('r');
+    if(Math.floor(i/9)===2||Math.floor(i/9)===5) d.classList.add('b');
+    d.textContent=v||'';
+    d.onclick=()=>{ if(PUZZLE[i]==='0'){ selected=i; render(); } };
+    board.appendChild(d); }); }
+function reset(){ state=PUZZLE.split('').map(Number); selected=-1; msg.textContent=''; render(); }
+for(let n=1;n<=9;n++){ const b=document.createElement('button'); b.textContent=n;
+  b.onclick=()=>{ if(selected>=0){ state[selected]=n; msg.textContent=''; render(); } }; pad.appendChild(b); }
+document.getElementById('erase').onclick=()=>{ if(selected>=0){ state[selected]=0; render(); } };
+document.getElementById('reset').onclick=reset;
+document.getElementById('check').onclick=()=>{ const done=state.join('')===SOLUTION;
+  msg.textContent=done?'恭喜，数独已正确完成！':'尚未完成，请继续检查标红或空格。'; msg.style.color=done?'#047857':'#b45309'; };
+reset();
+</script>
+</body>
+</html>
